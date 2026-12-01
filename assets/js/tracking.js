@@ -8,6 +8,10 @@
     siteConversion: "AW-17993217235/o71fCM35zYodENPp6oND",
     irConversion: "AW-17993217235/aA0ICMr5zYodENPp6oND",
     whatsapp: "5511989364496",
+    // Door (CRM do escritório): liga o Ref da mensagem do WhatsApp à origem do clique, para as
+    // conversões das etapas do atendimento (Lead, Qualificado, Ganho…) voltarem para Meta, Google e GA4.
+    doorApi: "https://api.doorgrowth.com.br/px/e",
+    doorKey: "dpx_G2x1UemVfyXs",
     consentKey: "ricardo_melo_tracking_consent_v1",
     attributionKey: "ricardo_melo_campaign_attribution",
     anonymousKey: "ricardo_melo_anonymous_id",
@@ -452,6 +456,54 @@
     return false;
   }
 
+  /**
+   * Avisa a Door de onde veio quem clicou no WhatsApp (só com consentimento, como os demais
+   * identificadores). Vai o Ref da mensagem e os identificadores do clique; nada de nome, telefone
+   * ou mensagem. Os eventos do navegador continuam só pelos pixels desta página (skipMeta).
+   */
+  function sendDoor() {
+    if (!currentConsent?.analytics && !currentConsent?.marketing) return;
+    const c = campaignValues();
+    const marketing = currentConsent?.marketing === true;
+    const ga = currentConsent?.analytics
+      ? readCookie("_ga") || (gaIdentifiers.client_id ? `GA1.1.${gaIdentifiers.client_id}` : undefined)
+      : undefined;
+    const click = cleanParams({
+      gclid: marketing ? c.gclid : undefined,
+      gbraid: marketing ? c.gbraid : undefined,
+      wbraid: marketing ? c.wbraid : undefined,
+      fbclid: marketing ? c.fbclid : undefined,
+      fbc: marketing ? readCookie("_fbc") : undefined,
+      fbp: marketing ? readCookie("_fbp") : undefined,
+      gaClientId: ga,
+      utmSource: c.utm_source,
+      utmMedium: c.utm_medium,
+      utmCampaign: c.utm_campaign,
+      utmContent: c.utm_content,
+      utmTerm: c.utm_term,
+      landingUrl: pageLocation(),
+      referrer: safeReferrer()
+    });
+    const body = JSON.stringify({
+      k: CONFIG.doorKey,
+      code: leadId,
+      kind: "click",
+      eventId: `door_wa_${randomCode(12)}`,
+      url: pageLocation(),
+      click,
+      skipMeta: true
+    });
+    try {
+      if (navigator.sendBeacon?.(CONFIG.doorApi, new Blob([body], { type: "text/plain" }))) {
+        log("Door: origem enviada", { lead_id: leadId, ...click });
+        return;
+      }
+    } catch { /* tenta pelo fetch abaixo */ }
+    try {
+      fetch(CONFIG.doorApi, { method: "POST", body, keepalive: true, mode: "no-cors", headers: { "content-type": "text/plain" } });
+    } catch { /* o WhatsApp abre normalmente mesmo sem a Door */ }
+  }
+
   let memoryLeadSent = false;
   function trackWhatsApp(anchor) {
     const params = buttonParams(anchor);
@@ -489,6 +541,7 @@
     if (isWhatsApp(url)) {
       makeWhatsAppUrl(anchor);
       trackWhatsApp(anchor);
+      sendDoor();
       return;
     }
     const params = buttonParams(anchor);

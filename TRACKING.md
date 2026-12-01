@@ -20,6 +20,12 @@ Sem autorização, o `lead_id` é mantido somente em memória para completar a m
 
 O número usado em todos os links de WhatsApp é `5511989364496`. A mensagem inclui um `lead_id` aleatório de referência (`RME-ST-*` no institucional, `RME-IR-*` na landing page), sem relação com a identidade da pessoa. Cliques de conversão iguais são deduplicados por 24 horas por página/grupo e identificador da sessão; cliques adicionais geram `whatsapp_repeat_click` no GA4, sem conversão de Ads/Meta.
 
+## Door (CRM)
+
+No clique em WhatsApp, com consentimento de Analytics ou Publicidade, o site envia à Door (`https://api.doorgrowth.com.br/px/e`, chave pública `dpx_G2x1UemVfyXs`) o `lead_id` que vai na mensagem (`Ref: RME-…`) e os identificadores do clique: `gclid`/`gbraid`/`wbraid`/`fbclid`/`_fbc`/`_fbp` só com Publicidade, `_ga` só com Analytics, e as `utm_*`. Não vai nome, telefone, e-mail nem mensagem.
+
+Quando a pessoa manda a mensagem, a Door reconhece o `Ref` e liga a conversa à origem. A partir daí, cada etapa do atendimento (Lead, Qualificado, Docs recebidos, Contrato enviado, Ganho) vira conversão pelo servidor da Door: API de Conversões da Meta, GA4 (Measurement Protocol, na mesma sessão pelo `_ga`) e Google Ads (conversões offline pelo `gclid`). Os eventos do navegador continuam só pelos pixels desta página: a Door não carrega outro Pixel nem conta a visita ou o clique de novo (`skipMeta`). Sem consentimento nada vai para a Door e o lead entra como "direto".
+
 ## Eventos
 
 - `page_view`: uma vez por carregamento, enviado manualmente ao GA4 após autorização de Analytics.
