@@ -52,7 +52,8 @@
   const gaIdentifiers = {};
   let practiceObserver;
   let currentScrollPercent = 0;
-  let currentConsent = readConsent();
+  // Sem aviso de cookies (decisão do escritório): medição e publicidade valem desde o carregamento.
+  let currentConsent = { analytics: true, marketing: true };
   let googleInitialized = false;
   let metaInitialized = false;
   let pageViewSent = false;
@@ -95,51 +96,6 @@
   let leadId = `${leadPrefix}-${randomCode()}`;
   log("Page detected", { site_group: siteGroup, page_slug: pageSlug, lead_id: leadId });
   log("Lead ID", leadId);
-
-  function readConsent() {
-    try {
-      const value = JSON.parse(safeLocalStorage()?.getItem(CONFIG.consentKey) || "null");
-      if (!value) return null;
-      if (!Number.isFinite(value.expires_at) || value.expires_at < Date.now()) {
-        safeLocalStorage()?.removeItem(CONFIG.consentKey);
-        clearOptionalData();
-        return null;
-      }
-      return { analytics: value.analytics === true, marketing: value.marketing === true };
-    } catch { return null; }
-  }
-
-  function saveConsent(analytics, marketing) {
-    const previousConsent = currentConsent;
-    currentConsent = { analytics: analytics === true, marketing: marketing === true };
-    try {
-      safeLocalStorage()?.setItem(CONFIG.consentKey, JSON.stringify({
-        ...currentConsent,
-        saved_at: Date.now(),
-        expires_at: Date.now() + CONFIG.consentDuration
-      }));
-    } catch { /* The current choice still applies for this page view. */ }
-
-    if (currentConsent.analytics || currentConsent.marketing) {
-      persistCampaignParams();
-      initializeIdentifiers();
-      loadPermittedTags();
-      if (currentConsent.analytics) {
-        if (!previousConsent?.analytics) {
-          [25, 50, 75].forEach(milestone => {
-            if (currentScrollPercent >= milestone) scrollMilestones.add(milestone);
-          });
-        }
-        setupPracticeViews();
-      }
-      if (previousConsent?.analytics && !currentConsent.analytics) clearAnalyticsData();
-      if (previousConsent?.marketing && !currentConsent.marketing) clearMarketingData();
-    } else {
-      clearOptionalData();
-      updateGoogleConsent();
-    }
-    renderConsentState();
-  }
 
   function initializeIdentifiers() {
     const local = safeLocalStorage();
@@ -325,10 +281,10 @@
       window.dataLayer = window.dataLayer || [];
       window.gtag = window.gtag || function gtag() { window.dataLayer.push(arguments); };
       window.gtag("consent", "default", {
-        analytics_storage: "denied",
-        ad_storage: "denied",
-        ad_user_data: "denied",
-        ad_personalization: "denied"
+        analytics_storage: "granted",
+        ad_storage: "granted",
+        ad_user_data: "granted",
+        ad_personalization: "granted"
       });
       window.gtag("js", new Date());
       const script = document.createElement("script");
@@ -631,93 +587,17 @@
     });
   }
 
-  function buildConsentUi() {
-    const manager = document.createElement("button");
-    manager.type = "button";
-    manager.className = "rma-cookie-manager";
-    manager.textContent = "Preferências de cookies";
-    manager.addEventListener("click", () => showConsentBanner(true));
-    document.body.appendChild(manager);
-
-    const banner = document.createElement("section");
-    banner.className = "rma-consent";
-    banner.setAttribute("role", "dialog");
-    banner.setAttribute("aria-modal", "false");
-    banner.setAttribute("aria-labelledby", "rma-consent-title");
-    banner.hidden = true;
-    banner.innerHTML = `
-      <div class="rma-consent-copy">
-        <h2 id="rma-consent-title">Privacidade e cookies</h2>
-        <p>Com sua autorização, usamos medição de audiência (Google Analytics) e tecnologias de publicidade (Google Ads e Meta Pixel). Você pode aceitar, recusar ou escolher as categorias. Sua escolha pode ser alterada depois em “Preferências de cookies”.</p>
-      </div>
-      <div class="rma-consent-actions">
-        <button type="button" data-consent="preferences">Preferências</button>
-        <button type="button" data-consent="reject">Recusar opcionais</button>
-        <button type="button" data-consent="accept">Aceitar todos</button>
-      </div>
-      <div class="rma-consent-preferences" hidden>
-        <label><input type="checkbox" name="analytics"> Medição de audiência (Google Analytics 4)</label>
-        <label><input type="checkbox" name="marketing"> Publicidade (Google Ads e Meta Pixel)</label>
-        <div class="rma-consent-actions"><button type="button" data-consent="save">Salvar preferências</button><button type="button" data-consent="cancel">Voltar</button></div>
-      </div>`;
-
-    banner.addEventListener("click", event => {
-      const action = event.target.closest?.("[data-consent]")?.dataset.consent;
-      if (action === "accept") saveConsent(true, true);
-      if (action === "reject") saveConsent(false, false);
-      if (action === "preferences") {
-        const panel = banner.querySelector(".rma-consent-preferences");
-        panel.hidden = false;
-        panel.querySelector('[name="analytics"]').checked = currentConsent?.analytics === true;
-        panel.querySelector('[name="marketing"]').checked = currentConsent?.marketing === true;
-      }
-      if (action === "cancel") banner.querySelector(".rma-consent-preferences").hidden = true;
-      if (action === "save") {
-        saveConsent(
-          banner.querySelector('[name="analytics"]').checked,
-          banner.querySelector('[name="marketing"]').checked
-        );
-      }
-    });
-
-    document.body.appendChild(banner);
-    consentBanner = banner;
-    if (!currentConsent) showConsentBanner(false);
-    else {
-      if (currentConsent.analytics || currentConsent.marketing) {
-        persistCampaignParams();
-        initializeIdentifiers();
-        loadPermittedTags();
-      }
-      renderConsentState();
-    }
-    return banner;
-  }
-
-  let consentBanner;
-  function showConsentBanner(openPreferences) {
-    if (!consentBanner) return;
-    consentBanner.hidden = false;
-    consentBanner.querySelector(".rma-consent-preferences").hidden = !openPreferences;
-    if (openPreferences) {
-      consentBanner.querySelector('[name="analytics"]').checked = currentConsent?.analytics === true;
-      consentBanner.querySelector('[name="marketing"]').checked = currentConsent?.marketing === true;
-    }
-  }
-
-  function renderConsentState() {
-    if (!consentBanner) return;
-    consentBanner.hidden = true;
-    consentBanner.querySelector(".rma-consent-preferences").hidden = true;
-  }
-
   if (document.body) {
     prepareWhatsAppLinks();
     document.addEventListener("click", trackClick);
     setupPracticeViews();
     setupScrollTracking();
     setupFaqTracking();
-    consentBanner = buildConsentUi();
+    // Escolha antiga guardada (da época do aviso de cookies) não vale mais.
+    try { safeLocalStorage()?.removeItem(CONFIG.consentKey); } catch { /* opcional */ }
+    persistCampaignParams();
+    initializeIdentifiers();
+    loadPermittedTags();
   }
 
   if (debug) {

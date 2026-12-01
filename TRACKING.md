@@ -12,19 +12,17 @@ O núcleo compartilhado está em `assets/js/tracking.js`, incluído com `defer` 
 | Conversão institucional | `AW-17993217235/o71fCM35zYodENPp6oND` |
 | Conversão LP de IR | `AW-17993217235/aA0ICMr5zYodENPp6oND` |
 
-## Consentimento e dados
+## Carregamento e dados
 
-Google Analytics, Google Ads e Meta Pixel não são carregados até a autorização correspondente. A caixa permite aceitar tudo, recusar opcionais ou selecionar Analytics e Publicidade separadamente; a escolha pode ser revista no botão persistente “Preferências de cookies”. Consentimento expira em 180 dias. Revogar uma categoria atualiza o Consent Mode e remove os cookies opcionais conhecidos dessa categoria.
-
-Sem autorização, o `lead_id` é mantido somente em memória para completar a mensagem do WhatsApp e não há persistência de identificadores/campanhas. Com autorização de uma categoria, cria-se um ID anônimo aleatório e um ID de sessão, e parâmetros de campanha permitidos são preservados na sessão. Só são aceitos `utm_*`, `gclid`, `gbraid`, `wbraid`, `fbclid`, `msclkid` e `ttclid`; outros parâmetros não são repassados na localização enviada aos fornecedores. Campos não definidos são omitidos. Não se envia nome, telefone, e-mail, mensagem ou conteúdo de formulário aos pixels.
+Por decisão do escritório, o site não exibe aviso de cookies: Google Analytics, Google Ads e Meta Pixel carregam em todas as visitas e o Consent Mode do Google começa como concedido. Ao carregar, cria-se um ID anônimo aleatório e um ID de sessão, e os parâmetros de campanha permitidos são preservados na sessão. Só são aceitos `utm_*`, `gclid`, `gbraid`, `wbraid`, `fbclid`, `msclkid` e `ttclid`; outros parâmetros não são repassados na localização enviada aos fornecedores. Campos não definidos são omitidos. Não se envia nome, telefone, e-mail, mensagem ou conteúdo de formulário aos pixels.
 
 O número usado em todos os links de WhatsApp é `5511989364496`. A mensagem inclui um `lead_id` aleatório de referência (`RME-ST-*` no institucional, `RME-IR-*` na landing page), sem relação com a identidade da pessoa. Cliques de conversão iguais são deduplicados por 24 horas por página/grupo e identificador da sessão; cliques adicionais geram `whatsapp_repeat_click` no GA4, sem conversão de Ads/Meta.
 
 ## Door (CRM)
 
-No clique em WhatsApp, com consentimento de Analytics ou Publicidade, o site envia à Door (`https://api.doorgrowth.com.br/px/e`, chave pública `dpx_G2x1UemVfyXs`) o `lead_id` que vai na mensagem (`Ref: RME-…`) e os identificadores do clique: `gclid`/`gbraid`/`wbraid`/`fbclid`/`_fbc`/`_fbp` só com Publicidade, `_ga` só com Analytics, e as `utm_*`. Não vai nome, telefone, e-mail nem mensagem.
+No clique em WhatsApp, o site envia à Door (`https://api.doorgrowth.com.br/px/e`, chave pública `dpx_G2x1UemVfyXs`) o `lead_id` que vai na mensagem (`Ref: RME-…`) e os identificadores do clique: `gclid`/`gbraid`/`wbraid`/`fbclid`/`_fbc`/`_fbp`, `_ga` e as `utm_*`. Não vai nome, telefone, e-mail nem mensagem.
 
-Quando a pessoa manda a mensagem, a Door reconhece o `Ref` e liga a conversa à origem. A partir daí, cada etapa do atendimento (Lead, Qualificado, Docs recebidos, Contrato enviado, Ganho) vira conversão pelo servidor da Door: API de Conversões da Meta, GA4 (Measurement Protocol, na mesma sessão pelo `_ga`) e Google Ads (conversões offline pelo `gclid`). Os eventos do navegador continuam só pelos pixels desta página: a Door não carrega outro Pixel nem conta a visita ou o clique de novo (`skipMeta`). Sem consentimento nada vai para a Door e o lead entra como "direto".
+Quando a pessoa manda a mensagem, a Door reconhece o `Ref` e liga a conversa à origem. A partir daí, cada etapa do atendimento (Lead, Qualificado, Docs recebidos, Contrato enviado, Ganho) vira conversão pelo servidor da Door: API de Conversões da Meta, GA4 (Measurement Protocol, na mesma sessão pelo `_ga`) e Google Ads (conversões offline pelo `gclid`). Os eventos do navegador continuam só pelos pixels desta página: a Door não carrega outro Pixel nem conta a visita ou o clique de novo (`skipMeta`).
 
 ## Eventos
 
@@ -38,9 +36,8 @@ Os eventos compartilham contexto de página, dispositivo e campanha e, quando di
 
 ## Verificação
 
-1. Abra uma página limpa e confirme que nenhum script de `googletagmanager.com` ou `connect.facebook.net` é solicitado antes da escolha.
-2. Recuse opcionais: nenhum pixel deve carregar e os links do WhatsApp devem continuar abrindo normalmente.
-3. Aceite ou escolha categorias e inspecione GA4 DebugView, Google Tag Assistant/diagnóstico de conversões e Meta Events Manager > Test Events.
+1. Abra uma página e confirme que `googletagmanager.com` e `connect.facebook.net` carregam, sem janela de cookies.
+2. Inspecione GA4 DebugView, Google Tag Assistant/diagnóstico de conversões e Meta Events Manager > Test Events.
 4. Clique em WhatsApp sem enviar a mensagem. Confirme o número, o prefixo do `lead_id`, `button_location`, grupo/página e rótulo Ads correspondente. Não usar clique de teste em produção para gerar conversões reais; prefira ambiente de teste e ferramentas oficiais.
 5. Verifique `?debug_mode=true` para logs técnicos no console. A opção não deve ser usada em links de campanha reais.
 
